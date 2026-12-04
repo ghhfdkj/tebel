@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Фотоальбом</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            color: #fff;
+            padding: 48px 20px 64px;
+            overflow-x: hidden;
+            position: relative;
+            background: linear-gradient(-45deg, #0f172a, #1e1b4b, #311042, #0f2942, #134e4a);
+            background-size: 400% 400%;
+            animation: gradientFlow 16s ease infinite;
+        }
+
+        @keyframes gradientFlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Плавающие световые сферы на фоне */
+        .bg-orbs {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(75px);
+            opacity: 0.45;
+            animation: floatOrb 20s infinite alternate ease-in-out;
+        }
+
+        .orb-1 {
+            width: 380px;
+            height: 380px;
+            background: #6366f1;
+            top: -80px;
+            left: -80px;
+            animation-duration: 18s;
+        }
+
+        .orb-2 {
+            width: 440px;
+            height: 440px;
+            background: #ec4899;
+            bottom: -120px;
+            right: -100px;
+            animation-duration: 24s;
+            animation-delay: -5s;
+        }
+
+        .orb-3 {
+            width: 320px;
+            height: 320px;
+            background: #06b6d4;
+            top: 40%;
+            left: 55%;
+            animation-duration: 21s;
+            animation-delay: -10s;
+        }
+
+        @keyframes floatOrb {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(60px, -45px) scale(1.12); }
+            100% { transform: translate(-45px, 65px) scale(0.95); }
+        }
+
+        /* Парящие световые частицы */
+        #particles {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-size: 36px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #ffffff, #a5f3fc, #f5d0fe, #ffffff);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: shimmerTitle 6s linear infinite;
+        }
+
+        @keyframes shimmerTitle {
+            to { background-position: 200% center; }
+        }
+
+        .subtitle {
+            color: rgba(255, 255, 255, 0.78);
+            font-size: 16px;
+        }
+
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 24px;
+            perspective: 1200px;
+        }
+
+        /* Анимация появления карточек при прокрутке (перелистывании страницы) */
+        .card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            opacity: 0;
+            transform: translateY(40px) rotateX(-12deg) scale(0.94);
+            transform-origin: top center;
+            transition:
+                opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.3s ease,
+                border-color 0.3s ease;
+        }
+
+        .card.visible {
+            opacity: 1;
+            transform: translateY(0) rotateX(0deg) scale(1);
+        }
+
+        .card.visible:hover {
+            transform: translateY(-6px) scale(1.015);
+            box-shadow: 0 14px 36px rgba(99, 102, 241, 0.35);
+            border-color: rgba(255, 255, 255, 0.45);
+        }
+
+        .card img {
+            width: 100%;
+            height: 270px;
+            object-fit: cover;
+            object-position: top center;
+            display: block;
+            transition: transform 0.4s ease;
+        }
+
+        .card:hover img {
+            transform: scale(1.04);
+        }
+
+        .caption {
+            padding: 14px 16px;
+            font-size: 15px;
+            color: #f8fafc;
+            text-align: center;
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Полноэкранный просмотр с перелистыванием */
+        .lightbox {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(6, 10, 22, 0.92);
+            backdrop-filter: blur(10px);
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 1000;
+            padding: 20px;
+            user-select: none;
+            touch-action: pan-y;
+        }
+
+        .lightbox.active {
+            display: flex;
+            animation: fadeInBackdrop 0.28s ease;
+        }
+
+        @keyframes fadeInBackdrop {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .lightbox-stage {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            max-width: 92%;
+            max-height: 80vh;
+            perspective: 1400px;
+        }
+
+        .lightbox img {
+            max-width: 100%;
+            max-height: 78vh;
+            border-radius: 14px;
+            box-shadow: 0 12px 45px rgba(0, 0, 0, 0.65), 0 0 30px rgba(99, 102, 241, 0.35);
+            transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+            will-change: transform, opacity;
+        }
+
+        /* Анимации перелистывания фото вправо/влево */
+        .slide-out-left {
+            opacity: 0 !important;
+            transform: translateX(-90px) rotateY(18deg) scale(0.92) !important;
+        }
+
+        .slide-out-right {
+            opacity: 0 !important;
+            transform: translateX(90px) rotateY(-18deg) scale(0.92) !important;
+        }
+
+        .slide-in-right {
+            opacity: 0;
+            transform: translateX(90px) rotateY(-18deg) scale(0.92);
+        }
+
+        .slide-in-left {
+            opacity: 0;
+            transform: translateX(-90px) rotateY(18deg) scale(0.92);
+        }
+
+        .lightbox-caption {
+            color: #fff;
+            margin-top: 16px;
+            font-size: 18px;
+            text-align: center;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .lightbox-counter {
+            color: rgba(255, 255, 255, 0.6);
+            margin-top: 6px;
+            font-size: 14px;
+        }
+
+        .lightbox-close {
+            position: absolute;
+            top: 18px;
+            right: 26px;
+            color: #fff;
+            font-size: 40px;
+            cursor: pointer;
+            line-height: 1;
+            z-index: 1002;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            transition: background 0.2s ease, transform 0.2s ease;
+        }
+
+        .lightbox-close:hover {
+            background: rgba(255, 255, 255, 0.22);
+            transform: rotate(90deg);
+        }
+
+        .nav-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: #fff;
+            font-size: 26px;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1002;
+            transition: background 0.2s ease, transform 0.2s ease;
+        }
+
+        .nav-btn:hover {
+            background: rgba(99, 102, 241, 0.55);
+            transform: translateY(-50%) scale(1.08);
+        }
+
+        .nav-prev { left: 16px; }
+        .nav-next { right: 16px; }
+
+        @media (max-width: 600px) {
+            .nav-btn {
+                width: 40px;
+                height: 40px;
+                font-size: 20px;
+            }
+            .nav-prev { left: 10px; }
+            .nav-next { right: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-orbs">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+    </div>
+    <canvas id="particles"></canvas>
+
+    <div class="container">
+        <header>
+            <h1>Фотоальбом</h1>
+            <p class="subtitle">Памятные моменты и фотографии</p>
+        </header>
+
+        <div class="gallery">
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo1.jpg" alt="Купание с пеной">
+                <figcaption class="caption">Весёлое купание в пене</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo2.jpg" alt="На детской площадке">
+                <figcaption class="caption">Летний день в песочнице</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo3.jpg" alt="На трёхколёсном велосипеде">
+                <figcaption class="caption">Первые поездки на трёхколёсном велосипеде</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo24.jpg" alt="Архивный кадр на велосипеде">
+                <figcaption class="caption">Архивный кадр на велосипеде</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo4.jpg" alt="Обед за столом">
+                <figcaption class="caption">Обед за маленьким столиком</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo5.jpg" alt="На прогулке с леденцом">
+                <figcaption class="caption">На прогулке в коляске</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo6.jpg" alt="Прогулка с булочкой">
+                <figcaption class="caption">Свежая булочка на прогулке</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo7.jpg" alt="С мячом и ложкой">
+                <figcaption class="caption">Дома с любимым футбольным мячом</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo8.jpg" alt="Семейный снимок">
+                <figcaption class="caption">Тёплое семейное фото</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo9.jpg" alt="Школьная линейка с букетом">
+                <figcaption class="caption">Праздничная линейка с букетом</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo10.jpg" alt="День знаний у школы">
+                <figcaption class="caption">1 сентября у школы</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo11.jpg" alt="10-й день рождения">
+                <figcaption class="caption">10-й день рождения</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo12.jpg" alt="Лазертаг">
+                <figcaption class="caption">Командная битва в лазертаг</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo13.jpg" alt="Соревнования по единоборствам">
+                <figcaption class="caption">Заслуженная медаль и грамота</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo14.jpg" alt="Санкт-Петербург">
+                <figcaption class="caption">Поездка в Санкт-Петербург</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo15.jpg" alt="Перед матчем">
+                <figcaption class="caption">Перед матчем «Арсенал — ЦСКА»</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo16.jpg" alt="Набережная">
+                <figcaption class="caption">Прогулка на набережной</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo17.jpg" alt="За партой в голубой рубашке">
+                <figcaption class="caption">Школьные будни</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo18.jpg" alt="За партой в белой рубашке">
+                <figcaption class="caption">На уроке в классе</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo20.jpg" alt="За партой крупным планом">
+                <figcaption class="caption">За партой в белой рубашке</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo21.jpg" alt="Портрет крупным планом">
+                <figcaption class="caption">Крупный план в классе</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo19.jpg" alt="Селфи">
+                <figcaption class="caption">Домашнее селфи</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo22.jpg" alt="У новогодней ёлки">
+                <figcaption class="caption">Новогоднее настроение у ёлки</figcaption>
+            </figure>
+
+            <figure class="card" onclick="openLightbox(this)">
+                <img src="photo23.jpg" alt="За чашкой чая">
+                <figcaption class="caption">Отдых за чашкой чая</figcaption>
+            </figure>
+        </div>
+    </div>
+
+    <div class="lightbox" id="lightbox" onclick="handleBackdropClick(event)">
+        <span class="lightbox-close" onclick="closeLightbox()">&times;</span>
+        <button class="nav-btn nav-prev" onclick="changeSlide(-1, event)" aria-label="Предыдущее фото">&#10094;</button>
+        <div class="lightbox-stage">
+            <img id="lightbox-img" src="" alt="">
+        </div>
+        <button class="nav-btn nav-next" onclick="changeSlide(1, event)" aria-label="Следующее фото">&#10095;</button>
+        <div class="lightbox-caption" id="lightbox-caption"></div>
+        <div class="lightbox-counter" id="lightbox-counter"></div>
+    </div>
+
+    <script>
+        const cards = Array.from(document.querySelectorAll('.card'));
+        let currentIndex = 0;
+        let isAnimating = false;
+
+        // 1. Анимация плавного появления карточек при прокрутке (перелистывании ленты)
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach((entry, idx) => {
+                if (entry.isIntersecting) {
+                    setTimeout(() => {
+                        entry.target.classList.add('visible');
+                    }, (idx % 4) * 70);
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.12 });
+
+        cards.forEach(card => observer.observe(card));
+
+        // 2. Открытие и плавное 3D-перелистывание фотографий в полноэкранном режиме
+        const lightbox = document.getElementById('lightbox');
+        const lightboxImg = document.getElementById('lightbox-img');
+        const lightboxCaption = document.getElementById('lightbox-caption');
+        const lightboxCounter = document.getElementById('lightbox-counter');
+
+        function updateLightboxContent(index) {
+            const card = cards[index];
+            const img = card.querySelector('img');
+            const caption = card.querySelector('.caption').textContent;
+            lightboxImg.src = img.src;
+            lightboxCaption.textContent = caption;
+            lightboxCounter.textContent = `${index + 1} / ${cards.length}`;
+        }
+
+        function openLightbox(card) {
+            currentIndex = cards.indexOf(card);
+            lightboxImg.className = '';
+            updateLightboxContent(currentIndex);
+            lightbox.classList.add('active');
+        }
+
+        function closeLightbox() {
+            lightbox.classList.remove('active');
+        }
+
+        function handleBackdropClick(e) {
+            if (e.target === lightbox || e.target.classList.contains('lightbox-stage')) {
+                closeLightbox();
+            }
+        }
+
+        function changeSlide(direction, e) {
+            if (e) e.stopPropagation();
+            if (isAnimating) return;
+            isAnimating = true;
+
+            const outClass = direction > 0 ? 'slide-out-left' : 'slide-out-right';
+            const inClass = direction > 0 ? 'slide-in-right' : 'slide-in-left';
+
+            lightboxImg.classList.add(outClass);
+            lightboxCaption.style.opacity = '0';
+
+            setTimeout(() => {
+                currentIndex = (currentIndex + direction + cards.length) % cards.length;
+                lightboxImg.style.transition = 'none';
+                lightboxImg.classList.remove(outClass);
+                lightboxImg.classList.add(inClass);
+
+                updateLightboxContent(currentIndex);
+
+                // Форсируем перерисовку перед плавным входом нового кадра
+                void lightboxImg.offsetWidth;
+
+                lightboxImg.style.transition = '';
+                lightboxImg.classList.remove(inClass);
+                lightboxCaption.style.opacity = '1';
+
+                setTimeout(() => {
+                    isAnimating = false;
+                }, 360);
+            }, 240);
+        }
+
+        // Управление с клавиатуры (стрелки влево/вправо и Esc)
+        document.addEventListener('keydown', (e) => {
+            if (!lightbox.classList.contains('active')) return;
+            if (e.key === 'Escape') closeLightbox();
+            if (e.key === 'ArrowRight') changeSlide(1);
+            if (e.key === 'ArrowLeft') changeSlide(-1);
+        });
+
+        // Поддержка свайпов пальцем на телефоне
+        let touchStartX = 0;
+        lightbox.addEventListener('touchstart', (e) => {
+            touchStartX = e.changedTouches[0].screenX;
+        }, { passive: true });
+
+        lightbox.addEventListener('touchend', (e) => {
+            const touchEndX = e.changedTouches[0].screenX;
+            const diff = touchStartX - touchEndX;
+            if (Math.abs(diff) > 45) {
+                changeSlide(diff > 0 ? 1 : -1);
+            }
+        }, { passive: true });
+
+        // 3. Анимация парящих частиц на фоне
+        const canvas = document.getElementById('particles');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        for (let i = 0; i < 55; i++) {
+            particles.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                r: Math.random() * 2.4 + 0.8,
+                dx: (Math.random() - 0.5) * 0.45,
+                dy: -Math.random() * 0.6 - 0.2,
+                alpha: Math.random() * 0.6 + 0.2
+            });
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (const p of particles) {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`;
+                ctx.fill();
+
+                p.x += p.dx;
+                p.y += p.dy;
+
+                if (p.y < -10) {
+                    p.y = canvas.height + 10;
+                    p.x = Math.random() * canvas.width;
+                }
+                if (p.x < -10) p.x = canvas.width + 10;
+                if (p.x > canvas.width + 10) p.x = -10;
+            }
+            requestAnimationFrame(animateParticles);
+        }
+        animateParticles();
+    </script>
+
+</body>
+</html>
